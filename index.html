@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#000080">
+    <title>DOS-ECHO</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=VT323&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="screen">
+        <header class="topbar">
+            <div class="topbar-left">SYSTEM 2027</div>
+            <div class="topbar-center">초기화면</div>
+            <a class="topbar-right" href="https://tellgeniewish.github.io/dos-echo/" target="_blank" rel="noopener noreferrer">https://tellgeniewish.github.io/dos-echo/</a>
+        </header>
+
+        <main class="terminal" id="terminal">
+            <div class="terminal-content">
+                <section class="intro-screen" id="intro-screen">
+                    <div class="ready-line" id="ready-line">READY.</div>
+                    <div class="intro-copy">
+                        <div class="intro-line intro-title"><span id="hello-text"></span><span class="intro-cursor is-hidden" id="hello-cursor"></span></div>
+                        <div class="intro-line intro-subtitle"><span id="welcome-text"></span><span class="intro-cursor is-hidden" id="welcome-cursor"></span></div>
+                    </div>
+                </section>
+                <section class="input-area" id="input-area"></section>
+            </div>
+        </main>
+
+        <footer class="bottombar">
+            <div class="size-controls" aria-label="문자 크기 조절">
+                <button type="button" id="increase-size" aria-label="문자 크기 키우기">+</button>
+                <span>/</span>
+                <button type="button" id="decrease-size" aria-label="문자 크기 줄이기">−</button>
+            </div>
+            <div class="footer-date">1945–2027</div>
+        </footer>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>

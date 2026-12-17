@@ -20,26 +20,40 @@
 
         <main class="terminal" id="terminal">
             <div class="terminal-content">
-                <section class="intro-screen" id="intro-screen">
-                    <div class="ready-line" id="ready-line">READY.</div>
-                    <div class="intro-copy">
-                        <div class="intro-line intro-title"><span id="hello-text"></span><span class="intro-cursor is-hidden" id="hello-cursor"></span></div>
-                        <div class="intro-line intro-subtitle"><span id="welcome-text"></span><span class="intro-cursor is-hidden" id="welcome-cursor"></span></div>
-                    </div>
-                </section>
                 <section class="input-area" id="input-area"></section>
             </div>
         </main>
+
+        <section class="chat-screen" id="chat-screen" aria-label="채팅">
+            <div class="chat-body" id="chat-body"></div>
+            <div class="chat-footer">
+                <div class="chat-hint" id="chat-hint"></div>
+                <div class="command-line chat-inputline">
+                    <span class="prompt" id="chat-prompt">&gt;</span>
+                    <span class="typed" id="chat-typed"></span>
+                    <span class="cursor"></span>
+                </div>
+                <div class="chat-note" id="chat-note"></div>
+                <div class="chat-ip">NOTE: PEERS IN THE ROOM CAN SEE YOUR IP ADDRESS.</div>
+            </div>
+        </section>
 
         <footer class="bottombar">
             <div class="size-controls" aria-label="문자 크기 조절">
                 <button type="button" id="increase-size" aria-label="문자 크기 키우기">+</button>
                 <span>/</span>
                 <button type="button" id="decrease-size" aria-label="문자 크기 줄이기">−</button>
+                <span>/</span>
+                <button type="button" id="reset-size" aria-label="기본 크기로 되돌리기">1:1</button>
             </div>
+            <div class="footer-note" aria-hidden="true">NOTE: PEERS IN THE ROOM CAN SEE YOUR IP ADDRESS.</div>
             <div class="footer-date">1945–2027</div>
         </footer>
     </div>
+    <script src="vendor/trystero.js"></script>
+    <script src="dict.js"></script>
+    <script src="filter.js"></script>
     <script src="script.js"></script>
+    <script src="chat.js"></script>
 </body>
 </html>

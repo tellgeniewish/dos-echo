@@ -1,13 +1,11 @@
 (() => {
+    const screenEl = document.querySelector(".screen");
     const terminal = document.getElementById("terminal");
     const inputArea = document.getElementById("input-area");
-    const readyLine = document.getElementById("ready-line");
-    const helloText = document.getElementById("hello-text");
-    const welcomeText = document.getElementById("welcome-text");
-    const helloCursor = document.getElementById("hello-cursor");
-    const welcomeCursor = document.getElementById("welcome-cursor");
+    const headerCenter = document.querySelector(".topbar-center");
     const increaseButton = document.getElementById("increase-size");
     const decreaseButton = document.getElementById("decrease-size");
+    const resetButton = document.getElementById("reset-size");
 
     const PROMPT = "C:\\USER\\INPUT>";
     const HELLO = "HELLO, WORLD!!";
@@ -23,11 +21,24 @@
 
     let mosaicScale = 1;
     let audioContext = null;
-    let inputStarted = false;
     let noiseBuffer = null;
     let lastKeySoundAt = 0;
+    let receiveSoundOn = readSetting("dosecho.rx") !== "0";
+    let activeRow = null;   // 지금 입력 중인 SINGLE USER 줄
+    let selectLine = null;  // 지금 입력 중인 SELECT 줄
+    let firstModeSelect = true;
     const glyphCache = new Map();
     const rows = [];
+
+    function readSetting(key) {
+        try { return window.localStorage.getItem(key); } catch (error) { return null; }
+    }
+
+    function writeSetting(key, value) {
+        try { window.localStorage.setItem(key, value); } catch (error) { /* 저장 실패는 무시 */ }
+    }
+
+    const inChat = () => screenEl.classList.contains("in-chat");
 
     // The hidden textarea delegates Korean composition to the browser's native IME.
     const imeInput = document.createElement("textarea");
@@ -72,6 +83,12 @@
         });
     }
 
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+    function setHeader(text) {
+        headerCenter.textContent = text;
+    }
+
     async function typeIntro(target, text, cursor, speed) {
         cursor.classList.remove("is-hidden");
         for (const character of Array.from(text)) {
@@ -90,15 +107,25 @@
         cursor.classList.remove("is-blinking");
     }
 
-    async function runIntro() {
-        await Promise.allSettled([
-            document.fonts.load('12px "Galmuri11"', "가A"),
-            document.fonts.load('16px "DosVGA"', "A"),
-            document.fonts.load('bold 12px "Galmuri11"', "A")
-        ]);
-        await document.fonts.ready;
-        await wait(250);
+    function buildIntro() {
+        const section = document.createElement("section");
+        section.className = "intro-screen";
+        section.innerHTML =
+            '<div class="ready-line">READY.</div>' +
+            '<div class="intro-copy">' +
+            '<div class="intro-line intro-title"><span class="hello-text"></span><span class="intro-cursor is-hidden"></span></div>' +
+            '<div class="intro-line intro-subtitle"><span class="welcome-text"></span><span class="intro-cursor is-hidden"></span></div>' +
+            "</div>";
+        return section;
+    }
 
+    async function playIntro(section) {
+        const readyLine = section.querySelector(".ready-line");
+        const helloText = section.querySelector(".hello-text");
+        const welcomeText = section.querySelector(".welcome-text");
+        const [helloCursor, welcomeCursor] = section.querySelectorAll(".intro-cursor");
+
+        await wait(250);
         readyLine.classList.add("is-visible", "is-blinking");
         await wait(1200);
         readyLine.classList.remove("is-blinking");
@@ -110,10 +137,129 @@
         await blinkCursor(welcomeCursor);
         await typeIntro(welcomeText, WELCOME, welcomeCursor, 48);
         await wait(3000);
+    }
 
-        const firstPrompt = createInputRow();
-        await scrollToElement(firstPrompt.element, 1700);
-        startInput();
+    async function runIntro() {
+        await Promise.allSettled([
+            document.fonts.load('12px "Galmuri11"', "가A"),
+            document.fonts.load('16px "DosVGA"', "A"),
+            document.fonts.load('bold 12px "Galmuri11"', "A")
+        ]);
+        await document.fonts.ready;
+
+        const section = buildIntro();
+        inputArea.appendChild(section);
+        await playIntro(section);
+        await showModeSelect();
+    }
+
+    // T 초기화면: 기록은 그대로 두고 아래에 인트로를 다시 붙입니다.
+    async function replayIntro() {
+        const section = buildIntro();
+        inputArea.appendChild(section);
+        await nextFrame();
+        await scrollToElement(section, 700);
+        await playIntro(section);
+        await showModeSelect();
+    }
+
+    // ---- SELECT MODE -------------------------------------------------
+    async function showModeSelect(autoChoice) {
+        const chatApi = window.DosEchoChat;
+        let auto = autoChoice;
+        if (!auto && firstModeSelect && chatApi && chatApi.hasPending()) auto = "2"; // 초대 링크로 들어온 경우
+        firstModeSelect = false;
+
+        const element = document.createElement("div");
+        element.className = "terminal-row mode-block";
+        element.innerHTML =
+            '<div class="menu-line">SELECT MODE:</div>' +
+            '<button type="button" class="menu-item" data-choice="1"><span>1.</span><span>SINGLE USER</span></button>' +
+            '<button type="button" class="menu-item" data-choice="2"><span>2.</span><span>MULTI USER (CHAT)</span></button>' +
+            '<div class="menu-error" hidden></div>' +
+            '<div class="command-line"><span class="prompt">SELECT:</span><span class="typed"></span><span class="cursor"></span></div>';
+        inputArea.appendChild(element);
+
+        const line = {
+            element,
+            typed: element.querySelector(".typed"),
+            cursor: element.querySelector(".cursor"),
+            error: element.querySelector(".menu-error"),
+            buttons: element.querySelectorAll(".menu-item")
+        };
+        selectLine = line;
+        imeInput.value = "";
+        line.buttons.forEach((button) => {
+            button.addEventListener("click", () => chooseMode(line, button.dataset.choice));
+        });
+
+        await nextFrame();
+        await scrollToElement(element, 1700);
+        if (selectLine !== line) return;
+
+        if (auto) {
+            await wait(500);
+            if (selectLine !== line) return;
+            line.typed.textContent = auto;
+            await wait(600);
+            if (selectLine === line) chooseMode(line, auto);
+            return;
+        }
+        imeInput.focus({ preventScroll: true });
+    }
+
+    function chooseMode(line, choice) {
+        if (selectLine !== line) return;
+        selectLine = null;
+        line.typed.textContent = choice;
+        line.cursor.remove();
+        line.error.hidden = true;
+        line.buttons.forEach((button) => {
+            button.disabled = true;
+            if (button.dataset.choice === choice) button.classList.add("is-chosen");
+        });
+        imeInput.value = "";
+
+        if (choice === "1") {
+            startSingle();
+        } else {
+            imeInput.blur();
+            if (window.DosEchoChat) window.DosEchoChat.open();
+        }
+    }
+
+    function submitSelect() {
+        const value = imeInput.value.trim();
+        if (value === "1" || value === "2") {
+            chooseMode(selectLine, value);
+            return;
+        }
+        selectLine.error.hidden = false;
+        selectLine.error.textContent = "ERROR: ENTER 1 OR 2.";
+        selectLine.typed.textContent = "";
+        imeInput.value = "";
+        scrollToBottom();
+    }
+
+    function startSingle() {
+        createInputRow();
+        imeInput.value = "";
+        imeInput.focus({ preventScroll: true });
+        scrollToBottom();
+    }
+
+    // 채팅에서 기록 화면으로 돌아옵니다.
+    async function showRecord(options = {}) {
+        screenEl.classList.remove("in-chat");
+        setHeader("초기화면");
+        imeInput.value = "";
+        await nextFrame();
+        renderAllRows();
+        if (options.replay) {
+            await replayIntro();
+        } else {
+            await showModeSelect(options.auto);
+        }
     }
 
     function createInputRow() {
@@ -143,6 +289,7 @@
 
         const row = { element, typed, canvas, cursor, text: "", scale: mosaicScale };
         rows.push(row);
+        activeRow = row;
         return row;
     }
 
@@ -210,23 +357,18 @@
         return lines;
     }
 
-    function renderRow(row) {
-        row.typed.textContent = row.text;
-        const text = row.text.trim();
-        const { canvas } = row;
-        const width = row.element.clientWidth;
-        canvas.hidden = !text;
-        if (!text || !width) return;
-
+    // 문자 모자이크를 canvas 에 그립니다. (SINGLE USER 출력과 채팅의 /BIG 이 함께 사용)
+    function drawMosaic(canvas, text, width, options) {
+        const maxCell = options.maxCell;
+        const scale = options.scale || 1;
         // 기본 크기: 화면 가로를 꽉 채우되, 짧은 문구는 화면 높이에 맞춰 제한
-        const maxCell = (terminal.clientHeight * MAX_HEIGHT_RATIO) / GRID_ROWS;
         let cell = Math.min(maxCell, width / lineColumns(Array.from(text)));
         if (cell < MIN_CELL) {
             const wrapped = wrapText(text, Math.floor(width / MIN_CELL));
             cell = Math.min(maxCell, width / Math.max(...wrapped.map(lineColumns)));
         }
         // + / - 버튼 배율. 커져서 넘치면 자동으로 줄바꿈
-        cell = Math.min(cell * row.scale, width / 14);
+        cell = Math.min(cell * scale, width / 14);
 
         const lines = wrapText(text, Math.floor(width / cell + 0.001));
         const height = lines.length * (GRID_ROWS + 1) * cell;
@@ -271,12 +413,29 @@
         });
     }
 
+    function renderRow(row) {
+        row.typed.textContent = row.text;
+        const text = row.text.trim();
+        const { canvas } = row;
+        // "/" 로 시작하는 줄은 명령어라서 큰 글자로 그리지 않습니다.
+        if (!text || text.startsWith("/")) {
+            canvas.hidden = true;
+            return;
+        }
+        const width = row.element.clientWidth;
+        if (!width || !terminal.clientHeight) return;
+        canvas.hidden = false;
+        drawMosaic(canvas, text, width, {
+            maxCell: (terminal.clientHeight * MAX_HEIGHT_RATIO) / GRID_ROWS,
+            scale: row.scale
+        });
+    }
+
     function renderAllRows() {
         rows.forEach(renderRow);
     }
 
     function renderActiveLine() {
-        const activeRow = rows[rows.length - 1];
         if (!activeRow) return;
         activeRow.text = imeInput.value;
         renderRow(activeRow);
@@ -330,39 +489,103 @@
         thump.stop(now + 0.05);
     }
 
-    // function scrollToBottom() {
-    //     terminal.scrollTop = terminal.scrollHeight;
-    // }
+    function playReceiveSound() {
+        if (!receiveSoundOn) return;
+        unlockAudio();
+        if (!audioContext || audioContext.state !== "running") return;
+        const now = audioContext.currentTime;
+        [880, 1320].forEach((frequency, index) => {
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            const start = now + index * 0.07;
+            oscillator.type = "square";
+            oscillator.frequency.value = frequency;
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(0.05, start + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
+            oscillator.connect(gain).connect(audioContext.destination);
+            oscillator.start(start);
+            oscillator.stop(start + 0.08);
+        });
+    }
+
     function scrollToBottom() {
-        const row = rows[rows.length - 1];
-        if (!row) return;
-        const overflow = row.element.getBoundingClientRect().bottom
-            - terminal.getBoundingClientRect().bottom;
+        const last = inputArea.lastElementChild;
+        if (!last) return;
+        const overflow = last.getBoundingClientRect().bottom - terminal.getBoundingClientRect().bottom;
         if (overflow > 0) terminal.scrollTop += overflow + 20;
     }
 
-    function commitLine() {
-        const activeRow = rows[rows.length - 1];
-        if (activeRow) {
-            activeRow.text = imeInput.value;
-            renderRow(activeRow);
-            activeRow.cursor.remove();
-        }
+    function finalizeActiveRow() {
+        if (!activeRow) return null;
+        const row = activeRow;
+        row.text = imeInput.value;
+        renderRow(row);
+        row.cursor.remove();
+        activeRow = null;
         imeInput.value = "";
+        return row;
+    }
+
+    function appendSystemLines(lines) {
+        const block = document.createElement("div");
+        block.className = "terminal-row sys-block";
+        lines.forEach((text) => {
+            const div = document.createElement("div");
+            div.textContent = text;
+            block.appendChild(div);
+        });
+        inputArea.appendChild(block);
+    }
+
+    // "/" 로 시작하는 줄은 명령어로 처리합니다.
+    function runCommand(text) {
+        const command = text.split(/\s+/)[0].toUpperCase();
+        finalizeActiveRow();
+
+        if (command === "/CLEAR") {
+            inputArea.innerHTML = "";
+            rows.length = 0;
+            terminal.scrollTop = 0;
+            startSingle();
+            return;
+        }
+        if (command === "/MENU" || command === "/QUIT" || command === "/EXIT") {
+            showModeSelect();
+            return;
+        }
+        if (command === "/HELP") {
+            appendSystemLines([
+                "COMMANDS:",
+                "/CLEAR   CLEAR THE SCREEN",
+                "/MENU    BACK TO SELECT MODE  (/QUIT, /EXIT: SAME)",
+                "/HELP    THIS LIST"
+            ]);
+        } else {
+            appendSystemLines(["ERROR: UNKNOWN COMMAND. TYPE /HELP"]);
+        }
+        startSingle();
+    }
+
+    function commitLine() {
+        if (!activeRow) return;
+        const value = imeInput.value;
+        if (value.trim().startsWith("/")) {
+            runCommand(value.trim());
+            return;
+        }
+        finalizeActiveRow();
         createInputRow();
         scrollToBottom();
         imeInput.focus({ preventScroll: true });
     }
 
-    function startInput() {
-        if (inputStarted) return;
-        inputStarted = true;
-        imeInput.focus({ preventScroll: true });
-        scrollToBottom();
-    }
-
     imeInput.addEventListener("input", (event) => {
-        renderActiveLine();
+        if (selectLine) {
+            selectLine.typed.textContent = imeInput.value;
+        } else {
+            renderActiveLine();
+        }
         // 키 이벤트 없이 글자가 들어오는 경우(일부 모바일 키보드, 음성 입력 등)
         if (performance.now() - lastKeySoundAt > 120 && event.inputType !== "insertLineBreak") {
             playKeySound(event.data || "");
@@ -378,7 +601,11 @@
         }
         if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
             event.preventDefault();
-            commitLine();
+            if (selectLine) {
+                submitSelect();
+            } else {
+                commitLine();
+            }
         }
     });
 
@@ -386,30 +613,70 @@
         document.addEventListener(type, unlockAudio, { capture: true });
     });
 
+    const hasActiveInput = () => Boolean(selectLine || activeRow);
+
     terminal.addEventListener("click", () => {
-        if (inputStarted) imeInput.focus({ preventScroll: true });
+        if (hasActiveInput() && !inChat() && !String(window.getSelection())) imeInput.focus({ preventScroll: true });
     });
 
     document.addEventListener("keydown", (event) => {
-        if (!inputStarted || event.target === increaseButton || event.target === decreaseButton || event.metaKey || event.ctrlKey || event.altKey) return;
+        if (!hasActiveInput() || inChat() || event.target === increaseButton || event.target === decreaseButton || event.target === resetButton || event.metaKey || event.ctrlKey || event.altKey) return;
         if (event.key !== "Tab" && document.activeElement !== imeInput) imeInput.focus({ preventScroll: true });
     });
 
     // 크기 조절은 지금 입력 중인 줄에만 적용합니다. 고른 크기는 다음 줄에도 이어집니다.
+    // 채팅 화면에서는 채팅 글자 크기가 바뀝니다.
     function changeSize(step) {
+        if (inChat()) {
+            if (window.DosEchoChat) window.DosEchoChat.adjustSize(step > 0 ? 1 : -1);
+            return;
+        }
         mosaicScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Number((mosaicScale + step).toFixed(2))));
-        const activeRow = rows[rows.length - 1];
-        if (!activeRow) return;
-        activeRow.scale = mosaicScale;
-        renderRow(activeRow);
-        scrollToBottom();
-        imeInput.focus({ preventScroll: true }); // 버튼을 누른 뒤에도 바로 이어서 타이핑
+        if (activeRow) {
+            activeRow.scale = mosaicScale;
+            renderRow(activeRow);
+            scrollToBottom();
+            imeInput.focus({ preventScroll: true }); // 버튼을 누른 뒤에도 바로 이어서 타이핑
+        }
+    }
+
+    // 1:1 — 기본 크기로 되돌립니다.
+    function resetSize() {
+        if (inChat()) {
+            if (window.DosEchoChat) window.DosEchoChat.resetSize();
+            return;
+        }
+        mosaicScale = 1;
+        if (activeRow) {
+            activeRow.scale = 1;
+            renderRow(activeRow);
+            scrollToBottom();
+            imeInput.focus({ preventScroll: true });
+        }
     }
 
     increaseButton.addEventListener("click", () => changeSize(SCALE_STEP));
+    resetButton.addEventListener("click", resetSize);
     decreaseButton.addEventListener("click", () => changeSize(-SCALE_STEP));
 
     window.addEventListener("resize", renderAllRows);
+
+    // 채팅 쪽(chat.js)에서 쓰는 기능들
+    window.DosEcho = {
+        GRID_ROWS,
+        drawMosaic,
+        setHeader,
+        showRecord,
+        playKeySound,
+        playReceiveSound,
+        unlockAudio,
+        getReceiveSound: () => receiveSoundOn,
+        setReceiveSound(on) {
+            receiveSoundOn = Boolean(on);
+            writeSetting("dosecho.rx", receiveSoundOn ? "1" : "0");
+        }
+    };
+
     unlockAudio(); // 자동 재생이 허용된 환경이면 인트로부터 소리가 납니다.
     runIntro();
 })();

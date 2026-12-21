@@ -439,17 +439,19 @@
         body.appendChild(el("div", "chat-title", `[ ${title} ]`));
         if (isPrivate) {
             body.appendChild(el("div", "chat-line", `ROOM CODE: ${config.code}`));
-            body.appendChild(el("div", "chat-line dim", "SHARE THIS CODE WITH YOUR FRIEND. (/INVITE COPIES A LINK)"));
+            if (config.mode === "create") {
+                body.appendChild(el("div", "chat-line dim", "SHARE THIS CODE WITH YOUR FRIEND. (/INVITE COPIES A LINK)"));
+            }
         }
         addLine("SYSTEM: CONNECTING...", "sys");
 
-        if (!window.Trystero || !window.Trystero.joinRoom) {
+        if (!window.DosNet || !window.DosNet.available()) {
             addLine("SYSTEM: P2P MODULE FAILED TO LOAD. RELOAD THE PAGE.", "sys chat-error");
             return;
         }
 
         try {
-            current.room = window.Trystero.joinRoom({ appId: APP_ID, identity: "none", maxUsers: MAX_USERS }, roomId(config));
+            current.room = window.DosNet.joinRoom({ appId: APP_ID, identity: "none", maxUsers: MAX_USERS }, roomId(config));
         } catch (error) {
             addLine("SYSTEM: COULD NOT START P2P.", "sys chat-error");
             return;
@@ -504,6 +506,14 @@
 
         addLine(`SYSTEM: ${current.myName} HAS JOINED.`, "sys");
         startWaiting(current);
+
+        current.timers.push(window.setTimeout(() => {
+            if (session !== current || current.peers.size > 0) return;
+            const open = current.room.status().reduce((sum, item) => sum + item.open, 0);
+            if (open === 0) {
+                addLine("SYSTEM: CANNOT REACH THE CONNECTION SERVERS. YOUR NETWORK MAY BLOCK THEM. TYPE /NET FOR DETAILS.", "sys chat-error");
+            }
+        }, 7000));
     }
 
     function startWaiting(current) {
@@ -711,6 +721,7 @@
                 "/SOUND   RECEIVE BEEP ON/OFF",
                 "/INVITE  COPY A LINK FOR A FRIEND",
                 "/CODE    SHOW THE ROOM CODE (SECRET ROOM)",
+                "/NET     CONNECTION STATUS",
                 "/EXIT    BACK TO THE ROOM LIST",
                 "/MENU    BACK TO SELECT MODE  (/QUIT: SAME)"
             ].forEach((line) => addLine(line, "sys"));
@@ -742,6 +753,14 @@
                 return;
             }
             sendText(current, "b", argument);
+            return;
+        }
+
+        if (command === "/NET") {
+            const status = current.room.status();
+            addLine("SYSTEM: CONNECTION SERVERS (OPEN/TOTAL):", "sys");
+            status.forEach((item) => addLine(`  ${item.name.toUpperCase().padEnd(8)} ${item.open}/${item.total}`, "sys"));
+            addLine(`  PEERS: ${current.peers.size}   MY ID: ${current.selfId.slice(0, 6)}`, "sys");
             return;
         }
 

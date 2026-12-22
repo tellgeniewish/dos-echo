@@ -501,7 +501,7 @@
             oscillator.type = "square";
             oscillator.frequency.value = frequency;
             gain.gain.setValueAtTime(0.0001, start);
-            gain.gain.exponentialRampToValueAtTime(0.05, start + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.15, start + 0.01);
             gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
             oscillator.connect(gain).connect(audioContext.destination);
             oscillator.start(start);

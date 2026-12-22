@@ -11,7 +11,14 @@
         return values[0].toString(36) + values[1].toString(36);
     }
 
-    function joinRoom(config, roomId) {
+    function turnServers() {
+        const list = window.DOSECHO_TURN;
+        return Array.isArray(list) ? list.filter((item) => item && item.urls) : [];
+    }
+
+    function joinRoom(baseConfig, roomId) {
+        const turn = turnServers();
+        const config = turn.length ? { ...baseConfig, turnConfig: turn } : baseConfig;
         const strategies = window.TrysteroStrategies || {};
         const mySid = newId();
         const rooms = new Map();      // 네트워크 이름 -> 방
@@ -119,6 +126,8 @@
             onPeerJoin(handler) { handlers.join.push(handler); },
             onPeerLeave(handler) { handlers.leave.push(handler); },
             onError(handler) { handlers.error.push(handler); },
+
+            hasTurn: () => turn.length > 0,
 
             // 네트워크별 중개 서버 연결 상태 (/NET 명령어용)
             status() {

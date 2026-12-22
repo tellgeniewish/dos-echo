@@ -500,7 +500,7 @@
                 current.timers.push(window.setTimeout(() => { if (session === current) showMenu(); }, 1800));
             } else if (error.code === "peer-connect-failed" && !connectWarned) {
                 connectWarned = true;
-                addLine("SYSTEM: COULD NOT CONNECT TO SOMEONE. THEIR NETWORK MAY BLOCK P2P.", "sys");
+                addLine(`SYSTEM: FOUND SOMEONE BUT COULD NOT CONNECT. ${current.room.hasTurn() ? "CHECK THE RELAY (TURN) SETTINGS." : "A RELAY (TURN) SERVER MAY BE NEEDED FOR THIS NETWORK."}`, "sys");
             }
         });
 
@@ -760,6 +760,7 @@
             const status = current.room.status();
             addLine("SYSTEM: CONNECTION SERVERS (OPEN/TOTAL):", "sys");
             status.forEach((item) => addLine(`  ${item.name.toUpperCase().padEnd(8)} ${item.open}/${item.total}`, "sys"));
+            addLine(`  RELAY (TURN): ${current.room.hasTurn() ? "ON" : "OFF"}`, "sys");
             addLine(`  PEERS: ${current.peers.size}   MY ID: ${current.selfId.slice(0, 6)}`, "sys");
             return;
         }

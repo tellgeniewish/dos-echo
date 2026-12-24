@@ -34,13 +34,13 @@
 
 입력한 글자를 12픽셀 비트맵 폰트로 그린 뒤, 켜진 픽셀 하나하나를 **같은 글자**로 바꿔 큰 글자를 만듭니다. 화면 가로를 꽉 채우고, 길어지면 자동으로 줄바꿈됩니다.
 
-![SINGLE USER](assets/02-single.png)
+<img width="1470" height="799" alt="image" src="https://github.com/user-attachments/assets/a9ef6186-7176-4d38-9855-40defc8e4a3f" />
 
 ### 3. MULTI USER: 하이텔풍 대화실
 
 닉네임을 정하면 하이텔 대화방처럼 번호를 골라 들어가는 **박스 메뉴**가 나타납니다. 번호 입력과 터치 모두 지원합니다.
 
-![대화실 메뉴](assets/03-chat-menu.png)
+<img width="1280" height="720" alt="03-chat-menu" src="https://github.com/user-attachments/assets/9d031eda-1841-4940-903d-a940dca094d3" />
 
 | 분류 | 대화실 |
 | --- | --- |
@@ -54,7 +54,7 @@
 
 `/BIG 글`로 문자 모자이크 큰 글자를 모두에게 보낼 수 있습니다. 타자음과 수신음, 초대 링크(`/INVITE`), 비속어 필터를 지원합니다.
 
-![대화방](assets/04-chat-room.png)
+<img width="1280" height="860" alt="04-chat-room" src="https://github.com/user-attachments/assets/d0394218-b2a9-4406-b663-ecc81179b3a3" />
 
 ### 5. 그 밖의 특징
 

@@ -177,7 +177,6 @@ dos-echo
 ├── filter.js           # 비속어 검사
 ├── dict.js             # 비속어 목록 (해시값만 저장)
 ├── build_dict.py       # 비속어 목록 → dict.js 변환 스크립트
-├── assets              # README 이미지
 ├── fonts
 │   ├── Galmuri11.woff2
 │   ├── Galmuri11-Bold.woff2
